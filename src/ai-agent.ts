@@ -90,6 +90,10 @@ class AIAgent {
     if ((options.mcpServers || []).some(server => !server || typeof server !== 'object' || typeof server.id !== 'string' || !server.id || typeof server.url !== 'string' || !server.url)) {
       throw new Error('MCP 初始化配置需要包含 id 和 url');
     }
+    if (options.systemPrompt !== undefined && typeof options.systemPrompt !== 'string') {
+      throw new Error('AI Agent: systemPrompt 需要为文本');
+    }
+    const systemPrompt = options.systemPrompt?.trim() || '';
 
     // 默认配置 + 用户自定义配置
     this.options = {
@@ -103,7 +107,8 @@ class AIAgent {
       position: options.position || 'bottom-right', // 位置：bottom-left/right, top-left/right
       placeholder: options.placeholder || '请输入问题...',
       title: options.title || 'AI 助手',
-      ...options
+      ...options,
+      systemPrompt
     };
     // 计算端点：基于 host 来拼接标准路由 /ai/chat/completion 或 /ai/chat/stream
     const baseHost = (this.options.host && this.options.host !== '') ? this.options.host : AIAgent.DEFAULT_HOST;
@@ -373,7 +378,9 @@ class AIAgent {
     this.setBusy(true);
     // 联网、上下文和 MCP 共用聊天流接口；非流式展示模式在完成后整段呈现。
     const hasMCP = this.options.mcp === true || (this.options.mcp !== false && Boolean(this.options.mcpServers?.length));
-    const useStreamAPI = this.options.stream || this.options.search !== false || this.options.usingContext !== false || this.options.model !== AIAgent.DEFAULT_MODEL || hasMCP;
+    const useStreamAPI = this.options.stream || this.options.search !== false ||
+      this.options.usingContext !== false || this.options.model !== AIAgent.DEFAULT_MODEL ||
+      hasMCP || Boolean(this.options.systemPrompt);
     const pending = useStreamAPI
       ? this.sendStreamMessage(text, requestMessages, messagesEl, controller)
       : this.sendNormalMessage(text, messagesEl, controller);
@@ -438,6 +445,10 @@ class AIAgent {
    */
   private buildRequestMessages(text: string): Array<{ role: string; content: string }> {
     const messages: Array<{ role: string; content: string }> = [];
+
+    if (this.options.systemPrompt) {
+      messages.push({ role: 'system', content: this.options.systemPrompt });
+    }
 
     if (this.options.usingContext !== false) {
       for (const item of this.chatHistory) {

@@ -155,6 +155,7 @@ export default {
 | model | String | 'agnes-3.0-flash' | - | 使用的模型名称，需与后端 `/api/ai/models` 返回的模型一致 |
 | usingContext | Boolean | true | - | 是否携带最近十轮已完成的对话上下文 |
 | search | Boolean | true | - | 是否允许后端根据问题和上下文决定联网检索 |
+| systemPrompt | String | '' | - | 网站客服身份与业务范围，同时传给 MCP 工具规划和最终回复 |
 | theme | String | 'light' | - | 主题，可选：'light'/'dark' |
 | position | String | 'bottom-right' | - | 位置，可选：'bottom-right'/'bottom-left'/'top-right'/'top-left' |
 | title | String | 'AI 助手' | - | 面板标题 |
@@ -210,6 +211,7 @@ const agent = new AIAgent({
   stream: true,
   search: false,
   usingContext: true,
+  systemPrompt: '你是本站客服。用户提到作者、文章或标签时，默认指本站内容，先查询已启用的站内资料工具，再根据实际结果回答。',
   mcpServers: [
     { id: 'articles', name: '文章库', url: 'https://实际MCP域名/mcp', token: '浏览器可见的查询令牌' }
   ]
@@ -218,7 +220,9 @@ const agent = new AIAgent({
 
 0.0.2 起插件专用于文本客服。`search` 控制是否允许后端结合当前问题和已完成的对话上下文决定联网检索，默认 `true`。`false` 关闭联网检索。`mcpServers` 可省略，配置后由浏览器直连查询服务。`mcp: false` 可禁用已配置的 MCP。旧 `media` 参数会被忽略。
 
-`stream: true` 时逐片显示回复。`stream: false` 时在完成后整段显示，为使联网与上下文生效，内部仍通过 `/api/ai/chat/stream` 获取结果。明确同时关闭 `stream`、`search`、`usingContext` 且使用默认模型、没有 MCP 时保留 `/api/ai/chat/completion` 普通 JSON 兼容入口。
+`stream: true` 时逐片显示回复。`stream: false` 时在完成后整段显示，为使联网、上下文和站点提示生效，内部仍通过 `/api/ai/chat/stream` 获取结果。同时关闭 `stream`、`search`、`usingContext`，使用默认模型、MCP 未启用且 `systemPrompt` 为空时，保留 `/api/ai/chat/completion` 普通 JSON 兼容入口。
+
+`systemPrompt` 说明当前网站的客服身份和业务范围。例如博客可约定“作者、文章默认指本站”，帮助工具规划理解省略站点名称的问题。插件会去除首尾空白，并在每轮消息开头发送该提示。关闭 `usingContext` 时仍保留站点提示，它独立于历史对话和欢迎语。该配置对浏览器可见，适合填写公开业务说明。
 
 插件负责初始化 MCP、发现工具、通过普通 AI 文本请求选择工具、调用工具，再将查询参考资料交给 AI 生成回复。工具规划固定关闭联网，最终客服回答按 `search` 配置执行。文章来源支持新标签页打开。
 

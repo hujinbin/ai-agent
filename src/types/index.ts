@@ -50,6 +50,9 @@ export interface AIAgentOptions {
    * @default true
    */
   search?: boolean;
+
+  /** 网站客服身份与业务范围，同时用于 MCP 工具规划和最终回复 */
+  systemPrompt?: string;
   
   /**
    * 主题：light / dark
