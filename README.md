@@ -156,6 +156,7 @@ export default {
 | usingContext | Boolean | true | - | 是否携带最近十轮已完成的对话上下文 |
 | search | Boolean | true | - | 是否允许后端根据问题和上下文决定联网检索 |
 | systemPrompt | String | '' | - | 网站客服身份与业务范围，同时传给 MCP 工具规划和最终回复 |
+| mcpSelector | String | 'auto' | - | 资料源选择器展示方式：'auto' 仅多个资料源时显示，'always' 始终显示，'never' 不显示选择器 |
 | theme | String | 'light' | - | 主题，可选：'light'/'dark' |
 | position | String | 'bottom-right' | - | 位置，可选：'bottom-right'/'bottom-left'/'top-right'/'top-left' |
 | title | String | 'AI 助手' | - | 面板标题 |
@@ -227,6 +228,8 @@ const agent = new AIAgent({
 插件负责初始化 MCP、发现工具、通过普通 AI 文本请求选择工具、调用工具，再将查询参考资料交给 AI 生成回复。工具规划固定关闭联网，最终客服回答按 `search` 配置执行。文章来源支持新标签页打开。
 
 配置服务后，首次打开对话框会检查连接并显示状态，也可点击“检查连接”重试。连接成功代表服务与工具发现正常；每轮是否实际调用、是否取得资料会显示在处理过程里。资料服务来源和联网来源分别展示，查询失败或未取得内容会明确提示。`mcp: true` 可在尚未传入服务时显示“站内资料尚未启用”，便于发现宿主网站遗漏配置。
+
+配置多个资料源时，面板顶部以胶囊按钮展示可勾选的来源，默认全部启用；只有一个资料源时隐藏选择器，但保留连接状态，可直接确认知识库是否已连接。需要固定展示选择器时设置 `mcpSelector: 'always'`，需要隐藏整行时设置 `mcpSelector: 'never'`（仍会查询全部已配置来源）。
 
 AI 回复支持安全的 Markdown 排版，包括标题、列表、代码和表格，长代码与表格可横向滚动。普通文本用户消息保持原样显示。
 

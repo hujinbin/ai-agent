@@ -93,7 +93,15 @@ describe('站点客服提示', () => {
     const aiRequests = calls.filter(call => call[0].endsWith('/api/ai/chat/stream'))
       .map(call => JSON.parse(call[1].body));
     expect(aiRequests).toHaveLength(4);
-    expect(aiRequests.every(request => request.messages[0].role === 'system' && request.messages[0].content === sitePrompt)).toBe(true);
+    // 规划请求将工具选择指令前置，其余请求仍以站点提示开头；站点提示始终随每轮传递。
+    const isPlanning = (request: { messages: Array<{ role: string; content: string }> }) =>
+      request.messages.some(message => message.role === 'system' && message.content.includes('选择所需 MCP 查询工具'));
+    expect(aiRequests.filter(isPlanning).every(request =>
+      request.messages[0].role === 'system' && request.messages[0].content.includes('选择所需 MCP 查询工具'))).toBe(true);
+    expect(aiRequests.filter(request => !isPlanning(request)).every(request =>
+      request.messages[0].role === 'system' && request.messages[0].content === sitePrompt)).toBe(true);
+    expect(aiRequests.every(request => request.messages.some((message: { role: string; content: string }) =>
+      message.role === 'system' && message.content === sitePrompt))).toBe(true);
     expect(aiRequests.every(request => request.messages.filter((message: { role: string }) => message.role === 'user').length === 1)).toBe(true);
     const toolCalls = calls.filter(call => call[0] === 'https://mcp.example.com/mcp')
       .map(call => JSON.parse(call[1].body)).filter(body => body.method === 'tools/call');

@@ -29,7 +29,7 @@ describe('MCP 连接状态与回复', () => {
   test('取消所有资料服务时，兼容模式同样传递未查询事实', async () => {
     (global.fetch as jest.Mock).mockResolvedValueOnce(reply());
     agent = new AIAgent({ host: 'http://localhost:8080', stream: false, search: false, usingContext: false, mcpServers: [config] });
-    (document.querySelector('.ai-agent-mcp option') as HTMLOptionElement).selected = false;
+    (document.querySelector('.ai-agent-source-chip') as HTMLButtonElement).click();
     agent.sendMessage('社区有什么作者？');
     await tick();
     expect((global.fetch as jest.Mock).mock.calls[0][0]).toContain('/chat/stream');
@@ -44,12 +44,14 @@ describe('MCP 连接状态与回复', () => {
     agent = new AIAgent({ host: 'http://localhost:8080', mcpServers: [config] });
     agent.togglePanel();
     await tick();
-    expect(document.querySelector('.ai-agent-extension-status')?.getAttribute('data-state')).toBe('error');
-    expect((document.querySelector('.ai-agent-mcp') as HTMLSelectElement).hidden).toBe(true);
+    expect((document.querySelector('.ai-agent-extension-status')?.getAttribute('data-state'))).toBe('error');
+    expect((document.querySelector('.ai-agent-sources-select') as HTMLElement).hidden).toBe(true);
+    expect((document.querySelector('.ai-agent-toolbar') as HTMLElement).style.display).toBe('flex');
     (document.querySelector('.ai-agent-extension-retry') as HTMLButtonElement).click();
     await tick();
     expect(inspect).toHaveBeenCalledTimes(2);
     expect(document.querySelector('.ai-agent-extension-label')?.textContent).toBe('文章库已连接');
+    expect((document.querySelector('.ai-agent-extension-status') as HTMLElement).hidden).toBe(false);
     expect(global.fetch).not.toHaveBeenCalled();
   });
 

@@ -54,6 +54,8 @@ class AIAgent {
   private destroyed = false;
   private requestController: AbortController | null = null;
   private mcpInspection: AbortController | null = null;
+  // 用户勾选可用的资料源；为空表示尚未初始化，默认全部启用。
+  private enabledMCPIds: Set<string> | null = null;
   private chatHistory: ChatMessage[] = [];
   private followLatest = true;
   private panelId = `ai-agent-panel-${++AIAgent.nextPanelId}`;
@@ -195,7 +197,7 @@ class AIAgent {
         <button class="ai-agent-close" type="button" aria-label="关闭对话" title="关闭（Esc）">&times;</button>
       </div>
       <div class="ai-agent-toolbar" style="display:none">
-        <select class="ai-agent-mcp" multiple aria-label="MCP 扩展" title="选择 MCP 扩展"></select>
+        <div class="ai-agent-sources-select" role="group" aria-label="资料源"></div>
         <div class="ai-agent-extension-status" data-state="idle">
           <span class="ai-agent-extension-label" role="status" aria-live="polite"></span>
           <button class="ai-agent-extension-retry" type="button">检查连接</button>
@@ -225,7 +227,6 @@ class AIAgent {
     
     this.panelEl.querySelector('.ai-agent-stop')?.addEventListener('click', () => this.cancel());
     this.panelEl.querySelector('.ai-agent-extension-retry')?.addEventListener('click', () => this.inspectMCPExtensions());
-    this.panelEl.querySelector('.ai-agent-mcp')?.addEventListener('change', () => this.inspectMCPExtensions());
 
     // 绑定关闭按钮事件
     const closeBtn = this.panelEl.querySelector('.ai-agent-close');
@@ -396,12 +397,12 @@ class AIAgent {
     this.busy = value;
     const send = this.panelEl?.querySelector('.ai-agent-send') as HTMLButtonElement | null;
     const stop = this.panelEl?.querySelector('.ai-agent-stop') as HTMLButtonElement | null;
-    const mcp = this.panelEl?.querySelector('.ai-agent-mcp') as HTMLSelectElement | null;
+    const chips = this.panelEl?.querySelectorAll('.ai-agent-source-chip') as NodeListOf<HTMLButtonElement> | undefined;
     const retry = this.panelEl?.querySelector('.ai-agent-extension-retry') as HTMLButtonElement | null;
     const input = this.panelEl?.querySelector('.ai-agent-input') as HTMLTextAreaElement | null;
     if (send) { send.hidden = value; send.disabled = value || !input?.value.trim(); }
     if (stop) { stop.hidden = !value; stop.disabled = false; }
-    if (mcp) mcp.disabled = value;
+    chips?.forEach(chip => { chip.disabled = value; });
     if (retry) retry.disabled = value;
   }
 
@@ -704,28 +705,58 @@ class AIAgent {
   private selectedMCPServers(): MCPServerConfig[] {
     if (this.options.mcp === false) return [];
     const configured = this.options.mcpServers || [];
-    const select = this.panelEl?.querySelector('.ai-agent-mcp') as HTMLSelectElement | null;
-    if (!select || select.style.display === 'none') return configured;
-    return Array.from(select.selectedOptions).map(option =>
-      configured.find(server => server.id === option.value)!);
+    if (!this.enabledMCPIds) return configured;
+    return configured.filter(server => this.enabledMCPIds!.has(server.id));
   }
 
   private loadMCPExtensions(): void {
     const servers = this.options.mcpServers || [];
-    const select = this.panelEl?.querySelector('.ai-agent-mcp') as HTMLSelectElement | null;
-    if (!select) return;
+    this.enabledMCPIds = new Set(servers.map(server => server.id));
+    const sources = this.panelEl?.querySelector('.ai-agent-sources-select') as HTMLElement | null;
+    if (!sources) return;
     for (const server of servers) {
-      const option = document.createElement('option');
-      option.value = server.id;
-      option.textContent = server.name || server.id;
-      option.selected = true;
-      select.appendChild(option);
+      const chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = 'ai-agent-source-chip';
+      chip.dataset.serverId = server.id;
+      chip.setAttribute('aria-pressed', 'true');
+      chip.textContent = server.name || server.id;
+      chip.addEventListener('click', () => this.toggleMCPSource(server.id, chip));
+      sources.appendChild(chip);
     }
-    select.size = Math.max(1, Math.min(servers.length, 2));
-    select.hidden = servers.length < 2;
-    const toolbar = this.panelEl?.querySelector('.ai-agent-toolbar') as HTMLElement | null;
-    if (toolbar) toolbar.style.display = 'flex';
     this.setMCPStatus(servers.length ? 'idle' : 'empty', servers.length ? '资料服务待连接' : '站内资料尚未启用');
+  }
+
+  /**
+   * 切换单个资料源的启用状态，多个服务时用于筛选可查询范围。
+   */
+  private toggleMCPSource(id: string, chip: HTMLButtonElement): void {
+    if (!this.enabledMCPIds) this.enabledMCPIds = new Set((this.options.mcpServers || []).map(server => server.id));
+    const enabled = !this.enabledMCPIds.has(id);
+    if (enabled) this.enabledMCPIds.add(id);
+    else this.enabledMCPIds.delete(id);
+    chip.setAttribute('aria-pressed', String(enabled));
+    this.inspectMCPExtensions();
+  }
+
+  /**
+   * 按资料源数量决定选择器是否展示；连接状态始终保留，
+   * 让用户能确认知识库是否已连接。
+   */
+  private syncMCPToolbar(): void {
+    const servers = this.options.mcpServers || [];
+    const mode = this.options.mcpSelector || 'auto';
+    const status = this.panelEl?.querySelector('.ai-agent-extension-status') as HTMLElement | null;
+    const sources = this.panelEl?.querySelector('.ai-agent-sources-select') as HTMLElement | null;
+    const toolbar = this.panelEl?.querySelector('.ai-agent-toolbar') as HTMLElement | null;
+    if (!toolbar || !sources) return;
+    // mcp: true 但未传服务时保留提示，便于宿主站点发现漏配。
+    const missingNotice = this.options.mcp === true && servers.length === 0;
+    const showSources = mode !== 'never' && (mode === 'always' || servers.length > 1);
+    const showStatus = mode !== 'never' && (servers.length > 0 || missingNotice);
+    sources.hidden = !showSources;
+    if (status) status.hidden = !showStatus;
+    toolbar.style.display = showSources || showStatus ? 'flex' : 'none';
   }
 
   private setMCPStatus(state: string, message: string): void {
@@ -740,6 +771,7 @@ class AIAgent {
       retry.disabled = state === 'loading' || this.busy;
       retry.textContent = state === 'error' ? '重新连接' : '检查连接';
     }
+    this.syncMCPToolbar();
   }
 
   private showMCPConnections(servers: MCPServerStatus[]): void {
@@ -751,7 +783,9 @@ class AIAgent {
     } else if (servers.some(server => server.connected)) {
       this.setMCPStatus('empty', '资料服务暂无可用查询工具');
     } else {
-      this.setMCPStatus('error', '资料服务连接失败，请重试');
+      // 带上 HTTP 状态码，便于区分域名未授权、令牌失效等连接问题。
+      const code = servers.map(server => server.message || '').find(message => /^HTTP \d{3}$/.test(message));
+      this.setMCPStatus('error', code ? `资料服务连接失败（${code.slice(5)}）` : '资料服务连接失败，请重试');
     }
   }
 

@@ -207,7 +207,8 @@ describe('插件浏览器直连 MCP', () => {
     expect(result.status).toBe('completed');
     expect(plan).toHaveBeenCalledTimes(3);
     expect(plan.mock.calls[1][0].at(-1).content).toContain('上次工具选择格式无效');
-    expect(plan.mock.calls[1][0][0]).toEqual({ role: 'user', content: '找 React 文章' });
+    expect(plan.mock.calls[1][0][0].content).toContain('选择所需 MCP 查询工具');
+    expect(plan.mock.calls[1][0][1]).toEqual({ role: 'user', content: '找 React 文章' });
   });
 
   test('整轮只修正一次，后续规划失败仍保留已经取得的资料', async () => {

@@ -13,6 +13,14 @@ export interface AIAgentOptions {
   mcpServers?: MCPServerConfig[];
   /** 启用 MCP 与连接状态；false 禁用，true 在缺少服务配置时也显示提示 */
   mcp?: boolean;
+  /**
+   * 资料源选择器展示方式
+   * - auto: 仅多个资料源时展示，单一资料源自动隐藏
+   * - always: 始终展示
+   * - never: 不展示选择器
+   * @default 'auto'
+   */
+  mcpSelector?: 'auto' | 'always' | 'never';
 
   /**
    * 后端站点域名或基础地址，例如 https://example.com 或 http://localhost:8080
